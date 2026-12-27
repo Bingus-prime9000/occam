@@ -2,7 +2,7 @@
 
 Only Core Components, Add More.
 
-Other distros ship a kernel for every computer. Occam builds one for yours.
+A Kiss Linux fork designed to be easier to get de-bloated.
 
 Occam is a small Linux system: glibc, BusyBox, the KISS package manager, and
 nothing you didn't ask for. The ISO is console only. You add the rest.
