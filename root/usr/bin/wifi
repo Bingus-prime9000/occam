@@ -1,0 +1,34 @@
+#!/bin/sh
+# wifi            list networks (strongest first)
+# wifi "Name"     connect to one
+[ "$(id -u)" = 0 ] || { echo "run: doas wifi"; exit 1; }
+for i in /sys/class/net/*/phy80211; do [ -e "$i" ] && { i=${i%/*}; dev=${i##*/}; break; }; done
+[ "$dev" ] || { echo "No Wi-Fi card found."; exit 1; }
+w() { wpa_cli -p /run/wpa_supplicant -i "$dev" "$@"; }
+[ "$(w ping 2>/dev/null)" = PONG ] || { echo "Wi-Fi is still starting. Try again in a few seconds."; exit 1; }
+if [ -z "$1" ]; then
+  w scan > /dev/null; sleep 4
+  w scan_results | awk -F '\t' 'NF >= 5 && $5 != "" { print $3 "\t" $5 }' | sort -rn | awk -F '\t' '!seen[$2]++'
+  exit
+fi
+printf 'Password (Enter if none): '; stty -echo; read -r p; stty echo; echo
+n=$(w add_network)
+w set_network "$n" ssid "\"$1\"" > /dev/null
+if [ "$p" ]; then r=$(w set_network "$n" psk "\"$p\""); else r=$(w set_network "$n" key_mgmt NONE); fi
+[ "$r" = OK ] || { w remove_network "$n" > /dev/null; echo "That password can't be right (8 to 63 characters)."; exit 1; }
+w select_network "$n" > /dev/null
+printf 'Connecting'
+t=0
+while [ $t -lt 20 ]; do
+  s=$(w status | sed -n 's/^wpa_state=//p')
+  [ "$s" = COMPLETED ] && break
+  printf .; sleep 1; t=$((t + 1))
+done
+echo
+if [ "$s" = COMPLETED ]; then
+  w enable_network all > /dev/null; w save_config > /dev/null; chmod 600 /etc/wpa_supplicant.conf
+  echo "Connected to $1."
+else
+  w remove_network "$n" > /dev/null; w enable_network all > /dev/null
+  echo "Could not connect. Check the name and password."; exit 1
+fi

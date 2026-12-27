@@ -1,0 +1,7 @@
+#!/bin/sh
+for i in /sys/class/net/*/phy80211; do
+  [ -e "$i" ] || continue
+  i=${i%/*}
+  exec wpa_supplicant -i "${i##*/}" -c /etc/wpa_supplicant.conf >/dev/null 2>&1
+done
+sleep 10 # no Wi-Fi card yet, look again

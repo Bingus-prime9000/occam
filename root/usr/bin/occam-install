@@ -1,0 +1,128 @@
+#!/bin/sh
+# occam-install: put Occam on a whole drive. Nothing is written until you confirm.
+L=/.live/root M=/mnt
+die() { echo "occam-install: $*" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || die "run this as root"
+[ -d "$L/usr" ] || die "start this from the Occam USB stick"
+for c in sfdisk mkfs.vfat mkfs.ext4 grub-install; do command -v $c >/dev/null || die "$c is missing"; done
+size() { awk '{ g = $1 / 2097152; if (g >= 1) printf "%.0f GB", g; else printf "%.0f MB", $1 / 2048 }' "$1/size"; }
+ask() { printf '%s' "$1"; read -r REPLY || exit 1; }
+secret() { # question -> $REPLY, typed twice
+  while :; do
+    printf '%s' "$1"; stty -echo; read -r REPLY; printf '\n  again: '; read -r two; stty echo; echo
+    [ "$REPLY" = "$two" ] && { [ "$REPLY" ] || [ "$2" ]; } && return
+    echo "  Those don't match, or it was empty. Try again."
+  done
+}
+trap 'stty echo 2>/dev/null' EXIT
+
+# the drive we booted from, so it can never be picked
+live=$(cat /.live/device); live=${live##*/}
+p=$(readlink -f "/sys/class/block/$live"); [ -f "$p/partition" ] && { p=${p%/*}; live=${p##*/}; }
+
+echo; echo "Drives in this computer:"; echo
+ok=
+for d in /sys/block/*; do
+  n=${d##*/}
+  case $n in loop*|ram*|zram*|sr*|fd*|dm-*|md*|*boot[01]|*rpmb) continue;; esac
+  [ "$n" = "$live" ] && continue
+  [ "$(cat "$d/size")" -ge 6291456 ] || continue   # 3 GB
+  ok="$ok $n"
+  echo "  $n   $(size "$d")   $(cat "$d/device/model" 2>/dev/null)"
+  for q in "$d/$n"*; do
+    [ -f "$q/partition" ] && echo "       ${q##*/}  $(size "$q")  $(blkid "/dev/${q##*/}" 2>/dev/null | grep -o -E '(LABEL|TYPE)="[^"]*"' | cut -d'"' -f2 | tr '\n' ' ')"
+  done
+done
+[ "$ok" ] || die "no drive found that is big enough (3 GB)"
+echo; echo "Occam takes over the WHOLE drive. To keep Windows or another system,"
+echo "install to a different drive."; echo
+while :; do
+  ask "Install to which drive? "; disk=$REPLY
+  case " $ok " in *" $disk "*) [ "$disk" ] && break;; esac
+  echo "  Pick one of:$ok"
+done
+grep -q "^/dev/$disk" /proc/mounts && die "/dev/$disk is in use, unmount it first"
+
+while :; do ask "Name for this computer [occam]: "; host=${REPLY:-occam}
+  case $host in *[!a-zA-Z0-9-]*|-*) echo "  Letters, numbers and - only.";; *) break;; esac; done
+while :; do ask "Your username: "; user=$REPLY
+  case $user in ''|*[!a-z0-9_-]*|[!a-z]*) echo "  Lowercase letters and numbers, starting with a letter.";;
+    *) grep -q "^$user:" "$L/etc/passwd" && echo "  That name is taken by the system." || break;; esac; done
+secret "Password for $user: "; pw=$REPLY
+secret "Password for root (Enter to lock root and use doas): " empty; rpw=$REPLY
+tz=
+if [ -d "$L/usr/share/zoneinfo" ]; then
+  while :; do ask "Time zone, like America/Denver [UTC]: "; tz=${REPLY:-UTC}
+    [ -f "$L/usr/share/zoneinfo/$tz" ] && break; echo "  I don't know that one."; done
+fi
+
+echo; echo "This ERASES EVERYTHING on /dev/$disk ($(size "/sys/block/$disk"))."
+ask "Type the drive name again to go ahead: "
+[ "$REPLY" = "$disk" ] || die "stopped, nothing was changed"
+
+D=/dev/$disk
+case $disk in *[0-9]) P=${D}p;; *) P=$D;; esac
+run() { "$@" >> /tmp/install.log 2>&1 || { tail -5 /tmp/install.log; die "failed: $* (see /tmp/install.log)"; }; }
+cleanup() { for m in $M/sys $M/proc $M/dev $M/boot/efi $M; do umount "$m" 2>/dev/null; done; }
+: > /tmp/install.log
+
+# our own IDs, so there is nothing to read back
+id() { cat /proc/sys/kernel/random/uuid; }
+uuid=$(id) part=$(id) efi=$(id | cut -c1-8 | tr a-f A-F)
+[ ${#uuid} = 36 ] && [ ${#part} = 36 ] && [ ${#efi} = 8 ] || die "could not make IDs"
+
+echo "[1/5] Partitioning"
+printf '%s\n' 'label: gpt' \
+  'size=1M,type=21686148-6449-6E6F-744E-656564454649' \
+  'size=256M,type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B' \
+  "type=0FC63DAF-8483-4772-8E79-3D69D8477DE4,uuid=$part" > /tmp/parts
+run sh -c "sfdisk --wipe always --wipe-partitions always $D < /tmp/parts"
+t=0; while [ ! -b "${P}3" ] && [ $t -lt 10 ]; do sleep 1; t=$((t + 1)); done
+[ -b "${P}3" ] || die "the new partitions did not show up"
+[ -d /sys/firmware/efi ] || printf '\200' | dd of="$D" bs=1 seek=446 conv=notrunc 2>/dev/null # some old BIOSes insist
+echo "[2/5] Formatting"
+run mkfs.vfat -F 32 -i "$efi" -n OCCAM_EFI "${P}2"
+run mkfs.ext4 -F -q -U "$uuid" -L occam "${P}3"
+run mount -t ext4 "${P}3" $M
+echo "[3/5] Copying Occam"
+run cp -a $L/. $M/
+mkdir -p $M/boot/efi $M/dev $M/proc $M/sys
+run mount -t vfat "${P}2" $M/boot/efi
+for m in dev proc sys; do run mount -o bind /$m $M/$m; done
+
+echo "[4/5] Making it bootable"
+done_boot=
+chroot $M grub-install --target=x86_64-efi --efi-directory=/boot/efi --boot-directory=/boot --removable --no-nvram >> /tmp/install.log 2>&1 && done_boot="$done_boot UEFI"
+[ -d $M/usr/lib/grub/i386-pc ] && chroot $M grub-install --target=i386-pc --boot-directory=/boot "$D" >> /tmp/install.log 2>&1 && done_boot="$done_boot BIOS"
+if [ -d /sys/firmware/efi ]; then need=UEFI; else need=BIOS; fi
+case $done_boot in *$need*) ;; *) tail -5 /tmp/install.log; die "could not install the $need boot loader";; esac
+cat > $M/boot/grub/grub.cfg <<G
+set default=0
+set timeout=3
+insmod part_gpt
+insmod ext2
+insmod all_video
+set gfxpayload=keep
+menuentry "Occam" {
+  search --no-floppy --fs-uuid --set=root $uuid
+  linux /boot/vmlinuz-iso root=PARTUUID=$part rootwait ro loglevel=3
+}
+G
+cat > $M/etc/fstab <<F
+UUID=$uuid / ext4 defaults 0 1
+UUID=$(echo "$efi" | sed 's/..../&-/') /boot/efi vfat defaults 0 0
+tmpfs /tmp tmpfs defaults,nosuid,nodev 0 0
+F
+
+echo "[5/5] Setting up your account"
+echo "$host" > $M/etc/hostname
+printf '127.0.0.1 localhost %s\n::1 localhost\n' "$host" > $M/etc/hosts
+[ "$tz" ] && ln -sf "/usr/share/zoneinfo/$tz" $M/etc/localtime
+run chroot $M adduser -D -s /bin/sh "$user"
+for g in wheel video input audio; do run chroot $M addgroup "$user" $g; done
+printf '%s:%s\n' "$user" "$pw" | chroot $M chpasswd -c sha512 >> /tmp/install.log 2>&1 || die "could not set the password"
+[ "$rpw" ] && { printf 'root:%s\n' "$rpw" | chroot $M chpasswd -c sha512 >> /tmp/install.log 2>&1 || die "could not set root's password"; }
+grep -q network= /etc/wpa_supplicant.conf && cp /etc/wpa_supplicant.conf $M/etc/ && chmod 600 $M/etc/wpa_supplicant.conf
+sync; cleanup
+echo; echo "Occam is installed ($(echo $done_boot | tr ' ' '+'))."
+echo "Type reboot and take out the USB stick."

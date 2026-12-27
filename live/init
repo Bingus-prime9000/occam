@@ -1,0 +1,50 @@
+#!/bin/sh
+# Runs first when the ISO boots: finds the USB stick, then starts Occam from it.
+export PATH=/bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /iso /ro /rw /new
+
+echo "Looking for the Occam USB stick..."
+n=0; found=
+while [ -z "$found" ] && [ $n -lt 60 ]; do
+  for d in /sys/class/block/*; do
+    d=/dev/${d##*/}
+    case $d in /dev/loop*|/dev/ram*|/dev/zram*) continue;; esac
+    mount -t iso9660 -o ro "$d" /iso 2>/dev/null || continue
+    if [ -f /iso/occam/root.sfs ]; then found=$d; break; fi
+    umount /iso
+  done
+  [ "$found" ] || { sleep 0.5; n=$((n + 1)); }
+done
+if [ -z "$found" ]; then
+  echo "Could not find it. Drives I can see:"; cat /proc/partitions
+  echo "Try another USB port, then type: reboot -f"; exec sh
+fi
+
+mount -t squashfs -o ro,loop /iso/occam/root.sfs /ro &&
+mount -t tmpfs -o mode=0755 rw /rw && mkdir /rw/up /rw/work &&
+mount -t overlay -o lowerdir=/ro,upperdir=/rw/up,workdir=/rw/work overlay /new ||
+  { echo "Could not start the live system."; exec sh; }
+
+# only for the live session: log in as root by itself, and say hello
+sed -i 's|^tty1::.*|tty1::respawn:/bin/login -f root|' /new/etc/inittab
+cat > /new/etc/motd <<'M'
+
+  Occam - only core components, add more.
+  You are running from the USB stick. Nothing on this computer has changed.
+
+    wifi            list networks, or: wifi "Network Name"
+    occam-install   put Occam on a drive
+    poweroff        turn off
+
+M
+mkdir -p /new/.live/iso /new/.live/root
+echo "$found" > /new/.live/device
+mount --move /iso /new/.live/iso
+mount --move /ro /new/.live/root
+mount --move /dev /new/dev
+mount --move /sys /new/sys
+mount --move /proc /new/proc
+exec switch_root /new /sbin/init
