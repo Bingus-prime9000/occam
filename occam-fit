@@ -155,6 +155,11 @@ has laptop && ask laptop "Laptop extras ($(names laptop))" && want y $(drivers l
 has other && ask other "Other chips ($(names other))" && want y $(drivers other)
 echo "Features:"
 ask spare "Give freed memory back right away (idle RAM stays low and steady, heavy work up to 6% slower)" && spare=y
+ask native "Tune for this exact processor (packages you build may not run on other computers)" && { native=y; want y X86_NATIVE_CPU; }
+FWD=${FWD:-/usr/lib/firmware}
+[ -f "$FWD/WHENCE" ] && [ -f /boot/config-iso ] &&
+  ask fw "Delete firmware for hardware you don't have (up to 90 MB of disk, new hardware needs it back from the ISO)" && fw=y
+ask src "Keep the kernel build folder (rebuilds are faster, but it takes about 2 GB)" || nosrc=y
 ask tiny "Extreme: tiny memory allocator, no crash details (saves a few MB more, experimental)" && { tiny=y; [ "$rxbd" ] && rxbd=64; }
 ask sleep "Sleep" && want y SUSPEND
 grep -q '^/' /proc/swaps && ask swap "Swap (you use it now)" && want y SWAP
@@ -300,6 +305,22 @@ fi
 if [ "$spare" ]; then
   mkdir -p /etc/sysctl.d && echo 'vm.percpu_pagelist_high_fraction = 100000' > /etc/sysctl.d/occam-fit.conf
 else rm -f /etc/sysctl.d/occam-fit.conf; fi
+N=/etc/profile.d/zz-occam-fit.sh
+if [ "$native" ]; then
+  mkdir -p /etc/profile.d; { echo '# written by occam fit'; echo 'export CFLAGS="-O2 -pipe -march=native"'; echo 'export CXXFLAGS="$CFLAGS"'; } > $N
+else rm -f $N; fi
+if [ "$fw" ]; then # keep what this kernel's drivers can ask for, and the licences
+  L=${L:-/usr/lib/modules/$V-fit}
+  { find "$L" -name '*.ko' -exec cat {} +; cat "$L/modules.builtin.modinfo"; } | tr '\0' '\n' |
+    LC_ALL=C grep -a -o 'firmware=[A-Za-z0-9_./*?+-]*$' | sed 's/^firmware=//; s/^\(iwlwifi-.*-\)[0-9]*\.ucode$/\1*.ucode/' | sort -u |
+    while read -r w; do for f in "$FWD"/$w; do [ -e "$f" ] && { echo "$f"; readlink -f "$f"; }; done; done | sort -u > "$T/keep"
+  if [ -s "$T/keep" ]; then
+    find "$FWD" \( -type f -o -type l \) | grep -vxF -f "$T/keep" | grep -v -E '/(WHENCE|LICEN[CS]E[^/]*|LICENSES/.*|regulatory\.db.*)$' |
+      while read -r f; do rm -f "$f"; done
+    find "$FWD" -depth -type d -exec rmdir {} \; 2>/dev/null; echo "Firmware is now $(du -sm "$FWD" | cut -f1) MB."
+  fi
+fi
+if [ "$nosrc" ]; then cd /; case $W in /sources/fit/linux-[0-9]*) rm -rf "$W";; esac; fi
 sync
 ls -lh "/boot/vmlinuz-$V-fit"
 echo "Done. Reboot and pick \"Occam (fit)\". Your other entries are untouched."

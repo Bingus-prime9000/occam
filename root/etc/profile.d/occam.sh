@@ -6,4 +6,6 @@ done
 export KISS_PATH CC=gcc CXX=g++
 export CFLAGS="-O2 -pipe -march=x86-64 -mtune=generic"
 export CXXFLAGS="$CFLAGS" MAKEFLAGS="-j$(nproc)"
+# kiss leaves out man pages, docs and translations. To keep some: OCCAM_KEEP="man doc locale"
+export OCCAM_KEEP="" KISS_HOOK=/usr/lib/occam/shave
 unset R r

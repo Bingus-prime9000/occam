@@ -1,0 +1,22 @@
+#!/bin/sh
+# shave: leave out files Occam doesn't need. kiss runs this on every package it builds.
+# To keep something, add it to OCCAM_KEEP in /etc/profile.d/occam.sh: man doc locale
+case $1 in
+  post-build) d=$3;;
+  tree) d=$2;;                       # a whole system: also fix kiss's file lists
+  *) exit 0;;
+esac
+[ -d "$d/usr" ] || exit 0
+keep() { case " $OCCAM_KEEP " in *" $1 "*) return 0;; esac; return 1; }
+keep man || rm -rf "$d/usr/share/man"
+keep doc || rm -rf "$d/usr/share/doc" "$d/usr/share/gtk-doc" "$d/usr/share/info"
+keep locale || rm -rf "$d/usr/share/locale"
+rm -f "$d/usr/bin/lto-dump"                                  # compiler debugging tool, 43 MB
+rm -f "$d/usr/lib/git-core/git-imap-send" "$d/usr/lib/git-core/git-http-push" "$d/usr/lib/git-core/git-http-backend" "$d/usr/lib/git-core/git-daemon"
+[ -d "$d/usr/lib" ] && find "$d/usr/lib" -path '*/python3*' -name '*.opt-[12].pyc' -exec rm -f {} +
+if [ "$1" = tree ]; then
+  for m in "$d"/var/db/kiss/installed/*/manifest; do
+    while read -r f; do [ -e "$d$f" ] || [ -L "$d$f" ] && echo "$f"; done < "$m" > "$m.new" && mv "$m.new" "$m"
+  done
+fi
+exit 0

@@ -24,6 +24,7 @@ for c in sfdisk:util-linux mkfs.vfat:dosfstools mkfs.ext4:e2fsprogs grub-install
   wpa_supplicant:wpa_supplicant doas:opendoas git:git curl:curl; do
   [ -e "$R/usr/bin/${c%:*}" ] || miss="$miss ${c#*:}"
 done
+[ -e "$R/usr/include/gelf.h" ] || miss="$miss libelf"
 [ "$miss" ] && die "the clean system needs a few more packages. Enter it with  $R/usr/bin/kiss-chroot $R  then run: kiss b$miss"
 if [ -d "$R/usr/lib/grub/i386-pc" ]; then # some GRUB builds cannot install themselves on BIOS
   chroot "$R" grub-mkimage -O i386-pc -o /tmp/grubtest -p /boot/grub biosdisk || die "the clean system's grub is broken for BIOS. Rebuild it there with the grub recipe in repo/"
@@ -74,6 +75,7 @@ grep -q '@modprobe' "$S/etc/mdev.conf" || sed -i '1i -$MODALIAS=.* root:root 660
 [ -f "$S/usr/bin/libudev-zero-helper" ] || sed -i '/libudev-zero-helper/d' "$S/etc/mdev.conf"
 mkdir -p "$S/var/service"
 for s in mdev dhcpcd wpa_supplicant; do [ -d "$S/etc/sv/$s" ] && ln -sfn "/etc/sv/$s" "$S/var/service/$s"; done
+"$S/usr/lib/occam/shave" tree "$S"; echo "    $(du -sm "$S" | cut -f1) MB after leaving out what nobody needs"
 rm -f "$S"/boot/vmlinuz*; cp "$K/arch/x86/boot/bzImage" "$S/boot/vmlinuz-iso"; cp "$K/.config" "$S/boot/config-iso"
 rm -f "$S/usr/lib/modules/$V-iso/build" "$S/usr/lib/modules/$V-iso/source"
 
@@ -150,7 +152,7 @@ say "Making the ISO"
 cp "$K/arch/x86/boot/bzImage" "$I/boot/vmlinuz"
 cat > "$I/boot/grub/grub.cfg" <<'G'
 set default=0
-set timeout=5
+set timeout=3
 insmod all_video
 set gfxpayload=keep
 menuentry "Occam (live and install)" {
