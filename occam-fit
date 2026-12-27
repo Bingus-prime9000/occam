@@ -155,6 +155,7 @@ has laptop && ask laptop "Laptop extras ($(names laptop))" && want y $(drivers l
 has other && ask other "Other chips ($(names other))" && want y $(drivers other)
 echo "Features:"
 ask spare "Give freed memory back right away (idle RAM stays low and steady, heavy work up to 6% slower)" && spare=y
+ask tiny "Extreme: tiny memory allocator, no crash details (saves a few MB more, experimental)" && { tiny=y; [ "$rxbd" ] && rxbd=64; }
 ask sleep "Sleep" && want y SUSPEND
 grep -q '^/' /proc/swaps && ask swap "Swap (you use it now)" && want y SWAP
 ask sandbox "Browser security sandbox (yes if you use Firefox)" && want y SECCOMP NAMESPACES USER_NS PID_NS NET_NS IPC_NS UTS_NS
@@ -255,6 +256,12 @@ cd "$W" || exit 1
 rx=drivers/net/wireless/realtek/rtw89/pci.h
 grep -q "RTW89_PCI_RXBD_NUM_MAX[[:space:]]*${rxbd:-256}$" $rx || sed -i "s/^\(#define RTW89_PCI_RXBD_NUM_MAX[[:space:]]*\)[0-9]*$/\1${rxbd:-256}/" $rx
 make KCONFIG_ALLCONFIG="$D/fit.frag" allnoconfig > "$T/log" 2>&1 || { tail "$T/log"; die "config failed"; }
+if [ "$tiny" ]; then # EXPERT only unlocks these; everything else keeps the value it has
+  printf 'CONFIG_%s\n' EXPERT=y SLUB_TINY=y LOG_BUF_SHIFT=15 SLUB_DEBUG=n DEBUG_BUGVERBOSE=n KALLSYMS=n COREDUMP=n \
+    ELF_CORE=n IO_URING=n VM_EVENT_COUNTERS=n DEBUG_MEMORY_INIT=n X86_DEBUG_FPU=n DEBUG_MISC=n RCU_TRACE=n SND_PROC_FS=n \
+    SND_HDA_CODEC_HDMI_NVIDIA=n SND_HDA_CODEC_HDMI_NVIDIA_MCP=n SND_HDA_CODEC_HDMI_ATI=n SND_HDA_CODEC_HDMI_TEGRA=n SND_HDA_CODEC_HDMI_SIMPLE=n >> .config
+  make olddefconfig > "$T/log" 2>&1 && grep -q '^CONFIG_SLUB_TINY=y' .config || { tail "$T/log"; die "config failed"; }
+fi
 echo
 sort -u "$T/want" | while read -r o v; do
   grep -q "^CONFIG_$o=" .config && continue

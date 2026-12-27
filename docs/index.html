@@ -28,6 +28,8 @@ figure img{display:block;width:100%;height:auto;image-rendering:pixelated}
 figcaption{font-size:.95rem;color:#444;padding-top:.6rem;max-width:62ch}
 .two{display:grid;gap:2rem 4rem}
 @media(min-width:56rem){.two{grid-template-columns:1fr 1.1fr;align-items:start}}
+.shots{display:grid;gap:1.5rem;margin-bottom:1rem}.shots img{display:block;width:100%;height:auto}
+@media(min-width:56rem){.shots{grid-template-columns:1fr 1fr;align-items:start}}
 fieldset{border:0;margin:0;padding:0}
 legend{padding:0 0 .8rem;font-weight:700}
 label{display:block;cursor:pointer;border-top:1px solid #000}
@@ -75,8 +77,11 @@ footer p{border-top:1px solid #000;padding-top:1rem;max-width:none}
 <label><input type="checkbox"><span data-t="CDs and DVDs"></span></label></fieldset>
 </section>
 
-<section><figure><img src="laptop.png" width="1101" height="606" alt="pfetch in the Occam console on an HP Laptop 15, kernel 7.1.8-fit, 121 packages, 45 MB of 7625 MB memory in use" loading="lazy">
-<figcaption>One HP laptop after <code>occam fit</code>, at the console. Your number depends on your hardware and what you add.</figcaption></figure></section>
+<section><h2>32 MB at the console. 61 MB with a desktop.</h2>
+<div class="shots">
+<img src="console.png" width="1224" height="552" alt="pfetch at the Occam console: HP Laptop 15, kernel 7.1.8-fit, 122 packages, 32 MB of 7699 MB memory in use" loading="lazy">
+<img src="desktop.png" width="1176" height="624" alt="pfetch in a terminal on the sway desktop: the same laptop, 61 MB of 7699 MB memory in use" loading="lazy"></div>
+<p class="small">Measured on one HP laptop just after startup, using the <a href="https://github.com/Bingus-prime9000/occam/blob/main/occam-fit">newest <code>occam fit</code></a> with every memory saving on. The 2026.12.26 ISO has an older version. Images redrawn from photos of the screen. Your numbers depend on your hardware and what you add.</p></section>
 
 <section><h2>What's on it</h2>
 <dl><dt>C library</dt><dd>glibc, so most Linux software builds</dd>
