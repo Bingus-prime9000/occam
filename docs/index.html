@@ -12,7 +12,9 @@ body{margin:0 auto;max-width:44rem;padding:clamp(3rem,10vw,6rem) 1.5rem 4rem;bac
 a{color:#fff;text-underline-offset:.2em}
 a:hover{text-decoration-thickness:2px}
 a:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:4px}
-h1{margin:0 0 3rem}
+header{display:flex;align-items:center;gap:clamp(1.25rem,5vw,3rem);margin-bottom:3rem}
+header img{width:27%;margin:0}
+h1{flex:1;margin:0}
 h1 svg{display:block;width:100%;height:auto;overflow:visible}
 h2{font-size:1.25rem;line-height:1.3;margin:4rem 0 1rem}
 p,ul,ol{margin:0 0 1rem}
@@ -23,11 +25,14 @@ li{margin-bottom:.5rem}
 .small a{color:#aaa}
 code{font-family:"Liberation Mono",Cousine,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
 img{display:block;width:100%;height:auto;margin-bottom:1.5rem}
+.install{position:relative}
+.install img{display:none}
+@media(min-width:80rem){.install img{display:block;position:absolute;left:calc(100% + 3rem);bottom:0;width:14rem;margin:0}}
 </style>
-<h1><svg viewBox="0 0 546 104" role="img" aria-label="Occam"><defs>
+<header><h1><svg viewBox="0 0 546 104" role="img" aria-label="Occam"><defs>
 <clipPath id="u"><path d="M-20-20H580V22L-20 82z"/></clipPath><clipPath id="d"><path d="M-20 82 580 22V130H-20z"/></clipPath>
 <g id="w" fill="none" stroke="#fff" stroke-width="19"><circle cx="52" cy="52" r="42"/><path d="M197 24.500a42 42 0 1 0 0 55M301 24.500a42 42 0 1 0 0 55"/><path d="M314 101 357 13 400 101M331 73H383" stroke-linejoin="bevel"/><path d="M430 101V13L479 78 528 13V101" stroke-linejoin="bevel"/></g></defs>
-<use href="#w" clip-path="url(#u)" transform="translate(9 -4)"/><use href="#w" clip-path="url(#d)" transform="translate(0 4)"/></svg></h1>
+<use href="#w" clip-path="url(#u)" transform="translate(9 -4)"/><use href="#w" clip-path="url(#d)" transform="translate(0 4)"/></svg></h1><img src="penguin.png" width="554" height="906" alt="ASCII art of a penguin leaning on a cane"></header>
 <p class="lead">Other distros ship a kernel for every computer. Occam builds one for yours.</p>
 <p><a href="https://github.com/Bingus-prime9000/occam/releases/download/2026.12.27/occam-2026.12.27-x86_64.iso">Download Occam 2026.12.27</a><br><a href="https://github.com/Bingus-prime9000/occam">Source on GitHub</a></p>
 <p class="small">For 64-bit Intel and AMD computers, UEFI or BIOS.</p>
@@ -46,6 +51,7 @@ img{display:block;width:100%;height:auto;margin-bottom:1.5rem}
 <img src="desktop.png" width="1176" height="624" alt="pfetch in a terminal on the sway desktop, same laptop: 61 MB of 7699 MB memory in use" loading="lazy">
 <p class="small">One HP laptop just after startup, with every saving in <a href="https://github.com/Bingus-prime9000/occam/blob/main/occam-fit"><code>occam fit</code></a> turned on. Images redrawn from photos of the screen. Your numbers will differ.</p>
 
+<div class="install"><img src="penguin.png" width="554" height="906" alt="">
 <h2>Install</h2>
 <p><strong>The installer erases the whole drive you pick.</strong> Back up first.</p>
 <ol>
@@ -54,7 +60,7 @@ img{display:block;width:100%;height:auto;margin-bottom:1.5rem}
 <li>Get online: <code>wifi "Network Name"</code></li>
 <li>Install: <code>occam-install</code></li>
 <li>Reboot, then build your kernel: <code>doas occam fit</code></li>
-</ol>
+</ol></div>
 
-<p class="small" style="margin-top:4rem">Built on <a href="https://github.com/kiss-community">KISS Linux</a> and <a href="https://www.linuxfromscratch.org">Linux From Scratch</a>. Something broken? <a href="https://github.com/Bingus-prime9000/occam/issues">Open an issue</a>.</p>
+<p class="small" style="margin-top:4rem">Built on <a href="https://github.com/kiss-community">KISS Linux</a> and <a href="https://www.linuxfromscratch.org">Linux From Scratch</a>. Penguin art signed SSt. Something broken? <a href="https://github.com/Bingus-prime9000/occam/issues">Open an issue</a>.</p>
 </html>
