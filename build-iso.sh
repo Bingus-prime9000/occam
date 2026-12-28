@@ -31,7 +31,7 @@ if [ -d "$R/usr/lib/grub/i386-pc" ]; then # some GRUB builds cannot install them
   rm -f "$R/tmp/grubtest"
 fi
 [ -f "$K/arch/x86/boot/bzImage" ] || die "no general kernel in $K"
-for o in SQUASHFS SQUASHFS_ZSTD OVERLAY_FS ISO9660_FS BLK_DEV_LOOP BLK_DEV_INITRD RD_GZIP USB_STORAGE; do
+for o in SQUASHFS SQUASHFS_ZSTD OVERLAY_FS ISO9660_FS VMD BLK_DEV_LOOP BLK_DEV_INITRD RD_GZIP USB_STORAGE; do
   grep -q "^CONFIG_$o=y" "$K/.config" || die "the general kernel lacks $o, needed to boot from a stick"
 done
 [ -x "$K/usr/gen_init_cpio" ] || die "$K/usr/gen_init_cpio is missing"

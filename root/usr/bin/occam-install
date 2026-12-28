@@ -7,6 +7,7 @@ die() { echo "occam-install: $*" >&2; exit 1; }
 for c in sfdisk mkfs.vfat mkfs.ext4 grub-install; do command -v $c >/dev/null || die "$c is missing"; done
 size() { awk '{ g = $1 / 2097152; if (g >= 1) printf "%.0f GB", g; else printf "%.0f MB", $1 / 2048 }' "$1/size"; }
 ask() { printf '%s' "$1"; read -r REPLY || exit 1; }
+yes() { ask "$1 [y/N]: "; case $REPLY in y|Y|yes) return 0;; esac; return 1; }
 secret() { # question -> $REPLY, typed twice
   while :; do
     printf '%s' "$1"; stty -echo; read -r REPLY; printf '\n  again: '; read -r two; stty echo; echo
@@ -56,6 +57,19 @@ if [ -d "$L/usr/share/zoneinfo" ]; then
     [ -f "$L/usr/share/zoneinfo/$tz" ] && break; echo "  I don't know that one."; done
 fi
 
+# graphics: the driver is a separate file, so saying no really leaves it out
+basic=; case " $(cat /proc/cmdline) " in *" nomodeset "*) basic=nomodeset;; esac
+gpu=; for v in /sys/bus/pci/devices/*; do case $(cat "$v/class") in 0x03*) gpu="$gpu $(cat "$v/vendor")";; esac; done
+gfx= accel=n
+case $gpu in
+  *0x8086*)
+    echo; [ "$basic" ] && echo "You started with basic graphics, so the installed system will too."
+    gfx=n
+    yes "Graphics driver? For a desktop, brightness and other screens" && gfx=y
+    [ $gfx = y ] && yes "GPU acceleration? Faster drawing, but it needs Mesa, which takes hours to build" && accel=y;;
+  ?*) echo; echo "Occam has no driver for this graphics chip yet, so it will use basic graphics.";;
+esac
+
 echo; echo "This ERASES EVERYTHING on /dev/$disk ($(size "/sys/block/$disk"))."
 ask "Type the drive name again to go ahead: "
 [ "$REPLY" = "$disk" ] || die "stopped, nothing was changed"
@@ -96,6 +110,14 @@ chroot $M grub-install --target=x86_64-efi --efi-directory=/boot/efi --boot-dire
 [ -d $M/usr/lib/grub/i386-pc ] && chroot $M grub-install --target=i386-pc --boot-directory=/boot "$D" >> /tmp/install.log 2>&1 && done_boot="$done_boot BIOS"
 if [ -d /sys/firmware/efi ]; then need=UEFI; else need=BIOS; fi
 case $done_boot in *$need*) ;; *) tail -5 /tmp/install.log; die "could not install the $need boot loader";; esac
+entry() { # name, extra words for the kernel
+  cat <<G
+menuentry "$1" {
+  search --no-floppy --fs-uuid --set=root $uuid
+  linux /boot/vmlinuz-iso root=PARTUUID=$part rootwait ro loglevel=3${2:+ $2}
+}
+G
+}
 cat > $M/boot/grub/grub.cfg <<G
 set default=0
 set timeout=2
@@ -103,11 +125,19 @@ insmod part_gpt
 insmod ext2
 insmod all_video
 set gfxpayload=keep
-menuentry "Occam" {
-  search --no-floppy --fs-uuid --set=root $uuid
-  linux /boot/vmlinuz-iso root=PARTUUID=$part rootwait ro loglevel=3
-}
 G
+{ entry "Occam" "$basic"
+  if [ "$gfx" = y ]; then # the other way round, in case the first one shows a black screen
+    if [ "$basic" ]; then entry "Occam (full graphics)"; else entry "Occam (basic graphics)" nomodeset; fi
+  fi; } >> $M/boot/grub/grub.cfg
+if [ "$gfx" = n ]; then
+  rm -rf $M/usr/lib/modules/*/kernel/drivers/gpu $M/usr/lib/firmware/i915
+  mkdir -p $M/etc/modprobe.d && echo 'blacklist i915' > $M/etc/modprobe.d/occam-graphics.conf
+fi
+if [ "$gfx" ]; then # occam fit reads these, so it won't ask again
+  mkdir -p $M/var/lib/occam-fit && printf 'graphics=%s\naccel=%s\n' $gfx $accel > $M/var/lib/occam-fit/answers
+  if [ $accel = y ]; then echo 'export OCCAM_GPU=y'; else echo 'export WLR_RENDERER=pixman'; fi > $M/etc/profile.d/occam-gpu.sh
+fi
 cat > $M/etc/fstab <<F
 UUID=$uuid / ext4 defaults,noatime 0 1
 UUID=$(echo "$efi" | sed 's/..../&-/') /boot/efi vfat defaults 0 0
@@ -125,4 +155,5 @@ printf '%s:%s\n' "$user" "$pw" | chroot $M chpasswd -c sha512 >> /tmp/install.lo
 grep -q network= /etc/wpa_supplicant.conf && cp /etc/wpa_supplicant.conf $M/etc/ && chmod 600 $M/etc/wpa_supplicant.conf
 sync; cleanup
 echo; echo "Occam is installed ($(echo $done_boot | tr ' ' '+'))."
+[ $accel = y ] && echo "For GPU acceleration, run this before you add a desktop: kiss b mesa"
 echo "Type reboot and take out the USB stick."
