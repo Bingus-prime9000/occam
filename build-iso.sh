@@ -2,7 +2,7 @@
 # build-iso.sh: turn the clean system in /occam into a bootable ISO.
 # Needs: squashfs-tools libisoburn mtools grub
 R=${R:-/occam}                               # the clean system
-V=${V:-7.1.8}
+V=${V:-7.3.9}
 K=${K:-/sources/iso/linux-$V}                # the built general kernel
 FW=${FW:-/sources/linux-firmware}            # where firmware is kept
 B=${B:-/sources/iso/work}                    # scratch space
@@ -21,7 +21,7 @@ grep -q " $R/" /proc/mounts && die "you are still inside $R (type exit there fir
 [ -f "$R/usr/lib/modules/$V-iso/modules.alias" ] || die "the general kernel's drivers are not in $R"
 miss=
 for c in sfdisk:util-linux mkfs.vfat:dosfstools mkfs.ext4:e2fsprogs grub-install:grub dhcpcd:dhcpcd \
-  wpa_supplicant:wpa_supplicant doas:opendoas git:git curl:curl; do
+  wpa_supplicant:wpa_supplicant doas:opendoas git:git curl:curl occam-fit:occam-fit; do
   [ -e "$R/usr/bin/${c%:*}" ] || miss="$miss ${c#*:}"
 done
 [ -e "$R/usr/include/gelf.h" ] || miss="$miss libelf"
@@ -62,7 +62,7 @@ sed 's/^\([^:]*\):.*/\1:!:20000::::::/' "$B/passwd" > "$S/etc/shadow"; chmod 600
 
 say "Adding Occam's own files"
 cp -R "$HERE/root/." "$S/" && chown -R 0:0 "$S/etc/rc.d" "$S/etc/profile.d" "$S/etc/sv/wpa_supplicant" "$S/etc/sv/dhcpcd"
-cp "$TOOLS/occam" "$HERE/occam-fit" "$S/usr/bin/" || die "occam is not in $TOOLS"
+cp "$TOOLS/occam" "$S/usr/bin/" || die "occam is not in $TOOLS"
 chmod 755 "$S"/usr/bin/occam* "$S/usr/bin/wifi" "$S/etc/sv/wpa_supplicant/run" "$S/etc/sv/dhcpcd/run"; chown 0:0 "$S"/usr/bin/occam* "$S/usr/bin/wifi"
 chmod 600 "$S/etc/wpa_supplicant.conf"
 printf '%s\n' 'NAME="Occam"' 'PRETTY_NAME="Occam"' 'ID=occam' "VERSION_ID=$(date +%Y.%m)" > "$S/etc/os-release"

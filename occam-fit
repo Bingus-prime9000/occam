@@ -4,11 +4,10 @@
 #   occam-fit ask      forget saved answers and ask again
 #   occam-fit detect   only list what was found
 #   occam-fit compare  memory before and after
-V=${V:-7.1.8}
+V=${V:-7.3.9}                                # the kernel to build. kiss updates this script, and this with it
 SRC=${SRC:-/sources/linux-$V.tar.xz}         # clean kernel source
 W=${W:-/sources/fit/linux-$V}                # our own build folder
-G=${G:-/sources/iso/linux-$V/.config}        # general kernel: config
-M=${M:-/occam/usr/lib/modules/$V-iso}        # general kernel: modules
+# G and M are the general kernel's config and modules. Any version will do, it is only used as a map.
 SYS=${SYS:-/sys}
 D=${D:-/var/lib/occam-fit}
 CFG=${CFG:-/boot/grub/grub.cfg}
@@ -24,10 +23,13 @@ case $1 in
   detect|'') ;;
   *) sed -n '3,6s/^# *//p' "$0"; exit 1;;
 esac
-[ -d "$M" ] || M=/usr/lib/modules/$V-iso      # a system installed from the ISO
-[ -f "$G" ] || G=/boot/config-iso
-[ -f "$M/modules.alias" ] || die "no general kernel in $M yet"
-[ -f "$G" ] || die "no general config at $G"
+if [ ! "$M" ]; then
+  for m in /occam/usr/lib/modules/*-iso /usr/lib/modules/*-iso; do [ -f "$m/modules.alias" ] && M=$m; done
+fi
+v=${M##*/}; v=${v%-iso}
+[ "$G" ] || for g in "/sources/iso/linux-$v/.config" /occam/boot/config-iso /boot/config-iso; do [ -f "$g" ] && G=$g; done
+[ -f "$M/modules.alias" ] || die "could not find the general kernel's modules (/usr/lib/modules/*-iso)"
+[ -f "$G" ] || die "could not find the general kernel's config (/boot/config-iso)"
 miss=
 for c in flex bison bc perl; do command -v $c > /dev/null || miss="$miss $c"; done
 [ -f /usr/include/gelf.h ] || miss="$miss libelf"
@@ -175,7 +177,7 @@ has vm && ask vm "Running virtual machines ($(names vm))" ym && { want y VIRTUAL
 want y 64BIT SMP RELOCATABLE RANDOMIZE_BASE STACKPROTECTOR STACKPROTECTOR_STRONG CPU_MITIGATIONS \
   EFI EFI_STUB PARTITION_ADVANCED EFI_PARTITION MSDOS_PARTITION MODULES MODULE_UNLOAD PRINTK BUG MULTIUSER \
   BLOCK BLK_DEV BLK_DEV_WRITE_MOUNTED BINFMT_ELF BINFMT_SCRIPT SHMEM TMPFS DEVTMPFS DEVTMPFS_MOUNT \
-  PROC_FS PROC_SYSCTL SYSFS SYSVIPC FUTEX EPOLL SIGNALFD TIMERFD EVENTFD POSIX_TIMERS FILE_LOCKING \
+  PROC_FS SYSCTL SYSFS SYSVIPC FUTEX EPOLL SIGNALFD TIMERFD EVENTFD POSIX_TIMERS FILE_LOCKING \
   INOTIFY_USER UEVENT_HELPER FW_LOADER CC_OPTIMIZE_FOR_SIZE NO_HZ_IDLE HIGH_RES_TIMERS \
   PCI PCIEPORTBUS PCI_MSI ACPI ACPI_EC ACPI_BUTTON ACPI_FAN ACPI_THERMAL THERMAL CPU_FREQ CPU_IDLE \
   RTC_CLASS RTC_DRV_CMOS DMI DMIID SCSI BLK_DEV_SD USB_SUPPORT USB USB_PCI USB_XHCI_HCD USB_XHCI_PCI \
@@ -296,7 +298,13 @@ if ! grep -q "vmlinuz-$V-fit " "$CFG"; then
          b = b $0 "\n" }
     on && /^}/ { on = 0; if (hit) { printf "%s", b; exit } }' "$CFG" > "$T/entry"
   if [ "$(grep -c "$V-fit " "$T/entry")" = 1 ]; then
-    cat "$CFG" "$T/entry" > "$CFG.new" && cp "$CFG" "$CFG.bak" && mv "$CFG.new" "$CFG"
+    # older fit kernels stay in the menu, with their version in the name
+    awk '/^menuentry "Occam \(fit\)"/ { t = $0; next }
+      t { if (match($0, /vmlinuz-[0-9.]+-fit/)) { sub(/\(fit\)/, "(fit, older " substr($0, RSTART + 8, RLENGTH - 12) ")", t) }
+          b = b $0 "\n"; if (/^}/) { printf "%s\n%s", t, b; t = b = "" }; next }
+      { print } END { if (t) printf "%s\n%s", t, b }' "$CFG" > "$T/cfg"
+    [ "$(wc -l < "$T/cfg")" = "$(wc -l < "$CFG")" ] || cp "$CFG" "$T/cfg"
+    cat "$T/cfg" "$T/entry" > "$CFG.new" && cp "$CFG" "$CFG.bak" && mv "$CFG.new" "$CFG"
   else echo "Kernel is in /boot, but I could not add a boot entry. Add one by hand."; fi
 else # already there: only refresh the memory settings on its line
   awk -v k="vmlinuz-$V-fit " -v ram="$ram" 'index($0, k) { gsub(/ (nvme\.max_host_mem_size_mb|swiotlb|[ditu]hash_entries)=[0-9]*/, ""); if (ram != "") $0 = $0 " " ram } { print }' "$CFG" > "$CFG.new" &&
