@@ -2,112 +2,59 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Occam: a small Linux that builds a kernel for your computer</title>
-<meta name="description" content="Only core components, add more. A small Linux system that builds a kernel for your computer and nobody else's.">
+<meta name="color-scheme" content="dark">
+<title>Occam Linux</title>
+<meta name="description" content="Only core components, add more. A small Linux system that builds a kernel for your computer.">
 <link rel="icon" href="logo.svg">
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#000;font:1.125rem/1.55 "Liberation Sans",Arimo,Helvetica,Arial,sans-serif}
-main,footer{max-width:68rem;margin:0 auto;padding:0 1.5rem}
-a{color:#00a}
-a:focus-visible,input:focus-visible+span,summary:focus-visible{outline:3px solid #a0a;outline-offset:3px}
-h1{margin:0;padding:clamp(3rem,9vw,7rem) 0 0}
+body{margin:0 auto;max-width:44rem;padding:clamp(3rem,10vw,6rem) 1.5rem 4rem;background:#000;color:#fff;font:1.0625rem/1.6 "Liberation Sans",Arimo,Helvetica,Arial,sans-serif}
+a{color:#fff;text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:4px}
+h1{margin:0 0 3rem}
 h1 svg{display:block;width:100%;height:auto;overflow:visible}
-.lead{font-size:clamp(1.5rem,3.6vw,2.5rem);line-height:1.2;font-weight:700;letter-spacing:-.02em;max-width:24ch;margin:clamp(2rem,5vw,4rem) 0 1.25rem}
-p,li{max-width:62ch}
-.get{display:inline-block;margin:1rem 0 .5rem;padding:.8rem 1.4rem;background:#00a;color:#fff;font-weight:700;text-decoration:none}
-.get:hover{background:#000}
-.small{font-size:.95rem;color:#444;margin:.25rem 0}
-.sum{overflow-wrap:anywhere}
-section{padding-top:clamp(4rem,9vw,7rem)}
-h2{font-size:clamp(1.6rem,3.2vw,2.2rem);line-height:1.15;letter-spacing:-.02em;margin:0 0 1rem}
-code,pre{font-family:"Liberation Mono",Cousine,Menlo,Consolas,monospace;font-size:.92em}
-pre{background:#000;color:#ddd;padding:1rem 1.2rem;overflow-x:auto;margin:1rem 0;max-width:46rem}
-figure{margin:0}
-figure img{display:block;width:100%;height:auto;image-rendering:pixelated}
-figcaption{font-size:.95rem;color:#444;padding-top:.6rem;max-width:62ch}
-.two{display:grid;gap:2rem 4rem}
-@media(min-width:56rem){.two{grid-template-columns:1fr 1.1fr;align-items:start}}
-.shots{display:grid;gap:1.5rem;margin-bottom:1rem}.shots img{display:block;width:100%;height:auto}
-@media(min-width:56rem){.shots{grid-template-columns:1fr 1fr;align-items:start}}
-fieldset{border:0;margin:0;padding:0}
-legend{padding:0 0 .8rem;font-weight:700}
-label{display:block;cursor:pointer;border-top:1px solid #000}
-label:last-child{border-bottom:1px solid #000}
-label input{position:absolute;opacity:0}
-label span{display:inline-block;position:relative;margin:.5rem .4rem;line-height:1.6;font-size:1.35rem;font-weight:700;letter-spacing:-.01em}
-label span::before,label span::after{content:attr(data-t);display:block;transition:transform .2s}
-label span::before{clip-path:polygon(-9% 0,109% 0,109% 42%,-9% 62%)}
-label span::after{position:absolute;top:0;left:0;clip-path:polygon(-9% 62%,109% 42%,109% 100%,-9% 100%)}
-label input:not(:checked)+span{color:#a0a}
-label input:not(:checked)+span::before{transform:translate(.3rem,-.14rem)}
-label input:not(:checked)+span::after{transform:translate(0,.1rem)}
-@media(prefers-reduced-motion:reduce){label span::before,label span::after{transition:none}}
-ol{padding-left:1.4rem}
-li{margin:0 0 1.4rem;padding-left:.4rem}
-dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:.5rem 2rem;max-width:62ch}
-dt{font-weight:700}dd{margin:0}
-footer{margin-top:6rem;padding-bottom:3rem;font-size:.95rem}
-footer p{border-top:1px solid #000;padding-top:1rem;max-width:none}
+h2{font-size:1.25rem;line-height:1.3;margin:4rem 0 1rem}
+p,ul,ol{margin:0 0 1rem}
+ul,ol{padding-left:1.25rem}
+li{margin-bottom:.5rem}
+.lead{font-size:1.375rem;line-height:1.4;margin-bottom:1.5rem}
+.small{font-size:.9375rem;color:#aaa}
+.small a{color:#aaa}
+code{font-family:"Liberation Mono",Cousine,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+img{display:block;width:100%;height:auto;margin-bottom:1.5rem}
 </style>
-<main>
 <h1><svg viewBox="0 0 546 104" role="img" aria-label="Occam"><defs>
 <clipPath id="u"><path d="M-20-20H580V22L-20 82z"/></clipPath><clipPath id="d"><path d="M-20 82 580 22V130H-20z"/></clipPath>
-<g id="w" fill="none" stroke="#000" stroke-width="19"><circle cx="52" cy="52" r="42"/><path d="M197 24.500a42 42 0 1 0 0 55M301 24.500a42 42 0 1 0 0 55"/><path d="M314 101 357 13 400 101M331 73H383" stroke-linejoin="bevel"/><path d="M430 101V13L479 78 528 13V101" stroke-linejoin="bevel"/></g></defs>
+<g id="w" fill="none" stroke="#fff" stroke-width="19"><circle cx="52" cy="52" r="42"/><path d="M197 24.500a42 42 0 1 0 0 55M301 24.500a42 42 0 1 0 0 55"/><path d="M314 101 357 13 400 101M331 73H383" stroke-linejoin="bevel"/><path d="M430 101V13L479 78 528 13V101" stroke-linejoin="bevel"/></g></defs>
 <use href="#w" clip-path="url(#u)" transform="translate(9 -4)"/><use href="#w" clip-path="url(#d)" transform="translate(0 4)"/></svg></h1>
 <p class="lead">Other distros ship a kernel for every computer. Occam builds one for yours.</p>
-<p>Occam is a small Linux system for people who want to know everything that's on their computer. You start with only core components, and add more.</p>
-<a class="get" href="https://github.com/Bingus-prime9000/occam/releases/download/2026.12.26/occam-2026.12.26-x86_64.iso">Download Occam 2026.12.26</a>
-<p class="small">297 MB ISO for 64-bit Intel and AMD computers, UEFI or BIOS. <a href="https://github.com/Bingus-prime9000/occam">Source on GitHub</a></p>
-<details class="small"><summary>SHA-256 checksum</summary><p class="sum"><code>03e058de27574e341e07fa369a72f6fc4c9428c0b3b90dec732369fe971da7e6</code></p></details>
+<p><a href="https://github.com/Bingus-prime9000/occam/releases/download/2026.12.26/occam-2026.12.26-x86_64.iso">Download Occam 2026.12.26</a><br><a href="https://github.com/Bingus-prime9000/occam">Source on GitHub</a></p>
+<p class="small">For 64-bit Intel and AMD computers, UEFI or BIOS.</p>
+<details class="small"><summary>SHA-256</summary><code>03e058de27574e341e07fa369a72f6fc4c9428c0b3b90dec732369fe971da7e6</code></details>
 
-<section class="two">
-<div><h2>Shave off what you don't have</h2>
-<p>After you install, run <code>occam fit</code>. It looks at the hardware in your computer, asks about the parts you might not want, and builds a kernel with the rest left out.</p>
-<pre>doas occam fit</pre>
-<p>Your general kernel stays in the boot menu, so you can always go back to it. Got new hardware? Run it again.</p></div>
-<fieldset><legend>Try it: cut what your computer can live without</legend>
-<label><input type="checkbox" checked><span data-t="Wi-Fi"></span></label>
-<label><input type="checkbox" checked><span data-t="Graphics driver"></span></label>
-<label><input type="checkbox" checked><span data-t="Sound"></span></label>
-<label><input type="checkbox"><span data-t="Bluetooth"></span></label>
-<label><input type="checkbox"><span data-t="Webcam"></span></label>
-<label><input type="checkbox"><span data-t="Touchpad"></span></label>
-<label><input type="checkbox" checked><span data-t="SD card reader"></span></label>
-<label><input type="checkbox"><span data-t="CDs and DVDs"></span></label></fieldset>
-</section>
+<h2>What it is</h2>
+<ul>
+<li>glibc, BusyBox and runit. No systemd.</li>
+<li>KISS packages, built from source with short recipes you can read.</li>
+<li>No desktop. Add one if you want one.</li>
+<li><code>occam fit</code> looks at your hardware and builds a kernel with the rest left out.</li>
+</ul>
 
-<section><h2>32 MB at the console. 61 MB with a desktop.</h2>
-<div class="shots">
-<img src="console.png" width="1224" height="552" alt="pfetch at the Occam console: HP Laptop 15, kernel 7.1.8-fit, 122 packages, 32 MB of 7699 MB memory in use" loading="lazy">
-<img src="desktop.png" width="1176" height="624" alt="pfetch in a terminal on the sway desktop: the same laptop, 61 MB of 7699 MB memory in use" loading="lazy"></div>
-<p class="small">Measured on one HP laptop just after startup, using the <a href="https://github.com/Bingus-prime9000/occam/blob/main/occam-fit">newest <code>occam fit</code></a> with every memory saving on. The 2026.12.26 ISO has an older version. Images redrawn from photos of the screen. Your numbers depend on your hardware and what you add.</p></section>
+<h2>32 MB at the console, 61 MB with a desktop</h2>
+<img src="console.png" width="1224" height="552" alt="pfetch at the Occam console on an HP laptop: 32 MB of 7699 MB memory in use" loading="lazy">
+<img src="desktop.png" width="1176" height="624" alt="pfetch in a terminal on the sway desktop, same laptop: 61 MB of 7699 MB memory in use" loading="lazy">
+<p class="small">One HP laptop just after startup, with every saving in the newest <a href="https://github.com/Bingus-prime9000/occam/blob/main/occam-fit"><code>occam fit</code></a> turned on. The 2026.12.26 ISO has an older version. Images redrawn from photos of the screen. Your numbers will differ.</p>
 
-<section><h2>What's on it</h2>
-<dl><dt>C library</dt><dd>glibc, so most Linux software builds</dd>
-<dt>Commands</dt><dd>BusyBox</dd>
-<dt>Startup</dt><dd>BusyBox init and runit, no systemd</dd>
-<dt>Packages</dt><dd>KISS, which builds from source with short recipes you can read</dd>
-<dt>Desktop</dt><dd>None. Add one if you want one</dd></dl></section>
-
-<section><h2>Install it</h2>
-<p><strong>The installer erases the whole drive you pick.</strong> It can't share a drive with Windows or another Linux yet. This is a first release, so back up anything you care about.</p>
+<h2>Install</h2>
+<p><strong>The installer erases the whole drive you pick.</strong> Back up first.</p>
 <ol>
-<li>Write the ISO to a USB stick with an app like balenaEtcher, or with <code>dd</code>. This erases the stick, so check its name with <code>lsblk</code> first.
-<pre>dd if=occam-2026.12.26-x86_64.iso \
-   of=/dev/YOUR-STICK bs=4M conv=fsync</pre></li>
-<li>Turn off Secure Boot and start the computer from the stick. You can look around without changing anything.</li>
-<li>Get online. Wired connects by itself. For Wi-Fi:
-<pre>wifi "Network Name"</pre></li>
-<li>Put Occam on a drive, then reboot without the stick:
-<pre>occam-install</pre></li>
-<li>Build the kernel for your computer:
-<pre>doas occam fit</pre></li>
+<li>Write the ISO to a USB stick with an app like balenaEtcher.</li>
+<li>Turn off Secure Boot and start from the stick.</li>
+<li>Get online: <code>wifi "Network Name"</code></li>
+<li>Install: <code>occam-install</code></li>
+<li>Reboot, then build your kernel: <code>doas occam fit</code></li>
 </ol>
-<figure style="padding-top:1.5rem"><img src="live.png" alt="The Occam live system after starting from a USB stick, listing the wifi, occam-install and poweroff commands" loading="lazy"><figcaption>What you see when the stick starts.</figcaption></figure></section>
 
-<section><h2>Get help or send a fix</h2>
-<p>Something broke, or your hardware didn't work? <a href="https://github.com/Bingus-prime9000/occam/issues">Open an issue</a> and say which computer you have.</p></section>
-</main>
-<footer><p>Occam stands on <a href="https://github.com/kiss-community">KISS Linux</a> and <a href="https://www.linuxfromscratch.org">Linux From Scratch</a>. This page has no scripts, trackers or web fonts.</p></footer>
+<p class="small" style="margin-top:4rem">Built on <a href="https://github.com/kiss-community">KISS Linux</a> and <a href="https://www.linuxfromscratch.org">Linux From Scratch</a>. Something broken? <a href="https://github.com/Bingus-prime9000/occam/issues">Open an issue</a>.</p>
 </html>
