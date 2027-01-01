@@ -1,0 +1,3 @@
+#!/bin/sh
+# keeps the clock right, asking the servers in /etc/ntp.conf. Quiet, like dhcpcd.
+exec ntpd -n >/dev/null 2>&1

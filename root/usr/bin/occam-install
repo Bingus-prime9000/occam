@@ -110,11 +110,15 @@ chroot $M grub-install --target=x86_64-efi --efi-directory=/boot/efi --boot-dire
 [ -d $M/usr/lib/grub/i386-pc ] && chroot $M grub-install --target=i386-pc --boot-directory=/boot "$D" >> /tmp/install.log 2>&1 && done_boot="$done_boot BIOS"
 if [ -d /sys/firmware/efi ]; then need=UEFI; else need=BIOS; fi
 case $done_boot in *$need*) ;; *) tail -5 /tmp/install.log; die "could not install the $need boot loader";; esac
+# processor updates (microcode): the stick has every processor's, the drive only needs this one's
+$M/usr/lib/occam/mkucode cut /.live/iso/boot/ucode.img $M/boot/ucode.img >> /tmp/install.log 2>&1 ||
+  echo "      No processor update for this computer, which is fine."
 entry() { # name, extra words for the kernel
   cat <<G
 menuentry "$1" {
   search --no-floppy --fs-uuid --set=root $uuid
   linux /boot/vmlinuz-iso root=PARTUUID=$part rootwait ro loglevel=3${2:+ $2}
+  if [ -f /boot/ucode.img ]; then initrd /boot/ucode.img; fi
 }
 G
 }

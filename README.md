@@ -14,6 +14,12 @@ nothing you didn't ask for. The ISO is console only. You add the rest.
 3. `occam-install` puts Occam on a drive. **It erases that whole drive.**
 4. After the reboot, run `doas occam fit` to build a kernel for your computer only.
 
+## Graphics
+
+Only Intel graphics have their own driver (`i915`). AMD, NVIDIA and the newest Intel
+chips (Arc B-series, Core Ultra 200V and later) get basic graphics: one screen, one
+resolution, no acceleration.
+
 ## Build the ISO
 
 `build-iso.sh`, run as root on an Occam system, turns the clean system in `/occam`

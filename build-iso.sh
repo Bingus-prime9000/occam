@@ -25,6 +25,8 @@ for c in sfdisk:util-linux mkfs.vfat:dosfstools mkfs.ext4:e2fsprogs grub-install
   [ -e "$R/usr/bin/${c%:*}" ] || miss="$miss ${c#*:}"
 done
 [ -e "$R/usr/include/gelf.h" ] || miss="$miss libelf"
+[ -e "$R/usr/lib/occam/mkucode" ] || miss="$miss microcode"
+[ -e "$R/usr/share/zoneinfo/UTC" ] || miss="$miss tzdata"
 [ "$miss" ] && die "the clean system needs a few more packages. Enter it with  $R/usr/bin/kiss-chroot $R  then run: kiss b$miss"
 if [ -d "$R/usr/lib/grub/i386-pc" ]; then # some GRUB builds cannot install themselves on BIOS
   chroot "$R" grub-mkimage -O i386-pc -o /tmp/grubtest -p /boot/grub biosdisk || die "the clean system's grub is broken for BIOS. Rebuild it there with the grub recipe in repo/"
@@ -35,6 +37,23 @@ for o in SQUASHFS SQUASHFS_ZSTD OVERLAY_FS ISO9660_FS VMD BLK_DEV_LOOP BLK_DEV_I
   grep -q "^CONFIG_$o=y" "$K/.config" || die "the general kernel lacks $o, needed to boot from a stick"
 done
 [ -x "$K/usr/gen_init_cpio" ] || die "$K/usr/gen_init_cpio is missing"
+# The recipes on the ISO must match what is installed on it, or the first "kiss u" could go back to an older version.
+g() { git -c safe.directory='*' -C "$REPOS/occam" "$@"; }
+[ "$(g status --porcelain)" ] && die "$REPOS/occam has changes that are not committed. Commit them first (see them with: git status)"
+[ "$(g log --oneline '@{u}..' 2>/dev/null)" ] && echo "    note: $REPOS/occam has commits that are not on GitHub yet. Push them before you publish this ISO."
+old=
+for m in "$R"/var/db/kiss/installed/*/version; do
+  p=${m%/version}; p=${p##*/}
+  for r in occam/occam occam/core occam/extra occam/wayland community/community; do # same order as KISS_PATH
+    f=$REPOS/$r/$p/version; [ -f "$f" ] || continue
+    [ "$(cat "$m")" = "$(cat "$f")" ] || old="$old
+  $p: installed $(cat "$m"), recipe $(cat "$f")"
+    break
+  done
+done
+[ "$old" ] && die "these do not match their recipes:$old
+Update the recipes (git pull in $REPOS/occam) or the packages (kiss u in $R), then run this again."
+cmp -s "$HERE/occam-fit" "$R/usr/bin/occam-fit" || die "occam-fit here and in the clean system are different"
 case $B in /*/*) ;; *) die "odd scratch folder: $B";; esac
 S=$B/root I=$B/iso
 rm -rf "$B"; mkdir -p "$S" "$I/occam" "$I/boot/grub" || exit 1
@@ -61,9 +80,9 @@ sed 's/^\([^:]*\):.*/\1:!:20000::::::/' "$B/passwd" > "$S/etc/shadow"; chmod 600
 : > "$S/etc/resolv.conf"
 
 say "Adding Occam's own files"
-cp -R "$HERE/root/." "$S/" && chown -R 0:0 "$S/etc/rc.d" "$S/etc/profile.d" "$S/etc/sv/wpa_supplicant" "$S/etc/sv/dhcpcd"
+cp -R "$HERE/root/." "$S/" && chown -R 0:0 "$S/etc/rc.d" "$S/etc/profile.d" "$S/etc/sv/wpa_supplicant" "$S/etc/sv/dhcpcd" "$S/etc/sv/ntpd" "$S/etc/ntp.conf"
 cp "$TOOLS/occam" "$S/usr/bin/" || die "occam is not in $TOOLS"
-chmod 755 "$S"/usr/bin/occam* "$S/usr/bin/wifi" "$S/etc/sv/wpa_supplicant/run" "$S/etc/sv/dhcpcd/run"; chown 0:0 "$S"/usr/bin/occam* "$S/usr/bin/wifi"
+chmod 755 "$S"/usr/bin/occam* "$S/usr/bin/wifi" "$S/etc/sv/wpa_supplicant/run" "$S/etc/sv/dhcpcd/run" "$S/etc/sv/ntpd/run"; chown 0:0 "$S"/usr/bin/occam* "$S/usr/bin/wifi"
 chmod 600 "$S/etc/wpa_supplicant.conf"
 printf '%s\n' 'NAME="Occam"' 'PRETTY_NAME="Occam"' 'ID=occam' "VERSION_ID=$(date +%Y.%m)" > "$S/etc/os-release"
 echo occam > "$S/etc/hostname"; echo 'Occam \r (\l)' > "$S/etc/issue"
@@ -74,7 +93,7 @@ sed -i 's/Welcome to KISS!*/Welcome to Occam!/' "$S/usr/lib/init/rc.boot"
 grep -q '@modprobe' "$S/etc/mdev.conf" || sed -i '1i -$MODALIAS=.* root:root 660 @modprobe -bq "$MODALIAS"' "$S/etc/mdev.conf"
 [ -f "$S/usr/bin/libudev-zero-helper" ] || sed -i '/libudev-zero-helper/d' "$S/etc/mdev.conf"
 mkdir -p "$S/var/service"
-for s in mdev dhcpcd wpa_supplicant; do [ -d "$S/etc/sv/$s" ] && ln -sfn "/etc/sv/$s" "$S/var/service/$s"; done
+for s in mdev dhcpcd wpa_supplicant ntpd; do [ -d "$S/etc/sv/$s" ] && ln -sfn "/etc/sv/$s" "$S/var/service/$s"; done
 "$S/usr/lib/occam/shave" tree "$S"; echo "    $(du -sm "$S" | cut -f1) MB after leaving out what nobody needs"
 rm -f "$S"/boot/vmlinuz*; cp "$K/arch/x86/boot/bzImage" "$S/boot/vmlinuz-iso"; cp "$K/.config" "$S/boot/config-iso"
 rm -f "$S/usr/lib/modules/$V-iso/build" "$S/usr/lib/modules/$V-iso/source"
@@ -136,6 +155,17 @@ cp "$FW/WHENCE" "$S/usr/lib/firmware/"; cp "$FW"/LICEN[CS]E* "$S/usr/lib/firmwar
 [ -d "$FW/LICENSES" ] && cp -R "$FW/LICENSES" "$S/usr/lib/firmware/"
 echo "    $got files, $(du -sh "$S/usr/lib/firmware" | cut -f1) ($no not published, that is normal)"
 
+say "Packing processor updates"
+# Intel's come from the same download as the microcode recipe, checked the same way. AMD's are part of the firmware.
+u=$(awk '/\/intel\// { print $1; exit }' "$REPOS/occam/occam/microcode/sources")
+want=$(head -1 "$REPOS/occam/occam/microcode/checksums"); f=${FW%/*}/${u##*/}
+[ -f "$f" ] || { curl -fL -o "$f.part" "$u" && mv "$f.part" "$f"; } || die "microcode download failed"
+[ "$(b3sum -l 33 "$f" | cut -d' ' -f1)" = "$want" ] || die "microcode checksum does not match, delete $f and run this again"
+mkdir -p "$B/intel" && tar xzf "$f" -C "$B/intel" --strip-components=1 || die "could not unpack the microcode"
+"$S/usr/lib/occam/mkucode" all "$B/intel/intel-ucode" "$FW/amd-ucode" "$I/boot/ucode.img" || die "packing the microcode failed"
+rm -f "$S/boot/ucode.img" # that one is only for the computer we build on. occam-install makes the right one
+echo "    $(wc -l < "$I/boot/ucode.img.idx") processors, $(du -sm "$I/boot/ucode.img" | cut -f1) MB"
+
 say "Building the live boot"
 { echo 'dir /bin 755 0 0'; for d in proc sys dev tmp; do echo "dir /$d 755 0 0"; done
   echo 'nod /dev/console 600 0 0 c 5 1'
@@ -157,11 +187,11 @@ insmod all_video
 set gfxpayload=keep
 menuentry "Occam (live and install)" {
   linux /boot/vmlinuz loglevel=3
-  initrd /boot/initrd
+  initrd /boot/ucode.img /boot/initrd
 }
 menuentry "Occam (basic graphics, if the screen goes black)" {
   linux /boot/vmlinuz loglevel=3 nomodeset
-  initrd /boot/initrd
+  initrd /boot/ucode.img /boot/initrd
 }
 G
 bios=1

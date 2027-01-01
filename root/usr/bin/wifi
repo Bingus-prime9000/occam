@@ -27,6 +27,7 @@ done
 echo
 if [ "$s" = COMPLETED ]; then
   w enable_network all > /dev/null; w save_config > /dev/null; chmod 600 /etc/wpa_supplicant.conf
+  killall ntpd 2>/dev/null # runit starts it again, so it gets the right time now instead of at its next try
   echo "Connected to $1."
 else
   w remove_network "$n" > /dev/null; w enable_network all > /dev/null
